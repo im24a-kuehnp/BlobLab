@@ -1,0 +1,22 @@
+{
+  "name": "bloblab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BlobLab – Evolution zum Zuschauen",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . --fix",
+    "lint-check": "eslint .",
+    "format": "prettier --write .",
+    "format-check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

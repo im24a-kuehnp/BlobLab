@@ -1,0 +1,27 @@
+# top-most EditorConfig file
+root = true
+
+# Globale Einstellungen (gelten für alle Dateien, sofern nicht überschrieben)
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+# JavaScript / TypeScript
+[*.{js,ts,jsx,tsx,cjs,mjs}]
+indent_size = 2
+
+# HTML / CSS
+[*.{html,css,scss}]
+indent_size = 2
+
+# JSON / YAML / Konfiguration
+[*.{json,yml,yaml}]
+indent_size = 2
+
+# Markdown (Leerzeichen am Zeilenende = Zeilenumbruch)
+[*.md]
+trim_trailing_whitespace = false
