@@ -1,0 +1,8 @@
+# Zeilenenden im Repository immer LF (passend zu .editorconfig und Prettier)
+* text=auto eol=lf
+
+# Binärdateien nicht anfassen
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary

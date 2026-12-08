@@ -1,0 +1,13 @@
+# Abhängigkeiten
+node_modules/
+
+# Build-Ausgabe
+dist/
+build/
+
+# Tests
+coverage/
+
+# Logs und lokale Umgebung
+npm-debug.log*
+.env.local

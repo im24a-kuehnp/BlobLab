@@ -20,6 +20,22 @@ Generationen durchsetzen.
 - Statische Webseite, veröffentlicht über GitHub Pages
 - Kein Server, keine Datenbank
 
+## Aufbau des Repositorys
+
+```text
+BlobLab/
+├── docs/                 Projektdokumentation (z. B. Projektantrag)
+└── frontend/             Die Webseite
+    ├── public/           Statische Dateien (Bilder, Icons)
+    ├── src/
+    │   ├── simulation/   Simulation und Logik: Blobs, Gene, Energie, Mutation
+    │   └── ui/           Darstellung und Bedienung: Canvas, Diagramme, Einstellungen
+    └── tests/            Automatische Tests
+```
+
+Die Simulation (`src/simulation`) kennt die Darstellung nicht. So kann sie unabhängig getestet
+werden und die Oberfläche (`src/ui`) liest nur ihren Zustand aus.
+
 ## Projektplanung
 
 Die Arbeitspakete sind als [GitHub Issues](https://github.com/im24a-kuehnp/BlobLab/issues)
