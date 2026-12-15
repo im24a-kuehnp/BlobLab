@@ -30,7 +30,84 @@ header p {
 #world {
   display: block;
   width: 100%;
-  height: auto;
   border: 1px solid var(--color-world-border);
   border-radius: 8px;
+}
+
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+button {
+  min-width: 6rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  font: inherit;
+  color: var(--color-accent);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--color-accent);
+  border-radius: 8px;
+}
+
+button.primary {
+  color: #fff;
+  background: var(--color-accent);
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+button:focus-visible {
+  outline: 3px solid #e08a2e;
+  outline-offset: 2px;
+}
+
+#status[data-state='running'] {
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+#status[data-state='extinct'] {
+  font-weight: 600;
+  color: #b3261e;
+}
+
+.toolbar dl {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0 0 0 auto;
+}
+
+.toolbar dt {
+  font-size: 0.8rem;
+}
+
+.toolbar dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .toolbar dl {
+    justify-content: space-between;
+    width: 100%;
+    margin: 0;
+  }
 }

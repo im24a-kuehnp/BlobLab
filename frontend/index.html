@@ -14,7 +14,30 @@
       <p>Evolution zum Zuschauen</p>
     </header>
     <main>
+      <div class="toolbar">
+        <button id="toggle" type="button" class="primary">Start</button>
+        <button id="restart" type="button">Neustart</button>
+        <span id="status" role="status"></span>
+        <dl>
+          <div>
+            <dt>Blobs</dt>
+            <dd id="population"></dd>
+          </div>
+          <div>
+            <dt>Generation</dt>
+            <dd id="generation"></dd>
+          </div>
+          <div>
+            <dt>Zeit</dt>
+            <dd id="time"></dd>
+          </div>
+        </dl>
+      </div>
       <canvas id="world" role="img" aria-label="2D-Welt der Blobs"></canvas>
+      <section>
+        <h2>Anzahl Blobs über die Zeit</h2>
+        <div id="population-chart"></div>
+      </section>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
