@@ -72,15 +72,62 @@ export function createPlants(terrain, radius, density) {
     if (species) places[species].push({ point, height });
   }
 
-  const group = new THREE.Group();
+  const plants = new Plants(radius);
   for (const [name, spots] of Object.entries(places)) {
-    group.add(...createSpecies(SPECIES[name], spots, radius, random));
+    plants.addSpecies(SPECIES[name], spots, random);
   }
-  return group;
+  return plants;
 }
 
-function createSpecies({ create, sway, isSmall, colors }, spots, radius, random) {
-  const geometry = create();
+/** Mitten der zwölf Regionen, gleichmässig über die Kugel verteilt (Ecken eines Ikosaeders) */
+const GOLDEN_RATIO = (1 + Math.sqrt(5)) / 2;
+const REGIONS = [1, -1].flatMap((a) =>
+  [GOLDEN_RATIO, -GOLDEN_RATIO].flatMap((b) =>
+    [
+      [0, a, b],
+      [a, b, 0],
+      [b, 0, a],
+    ].map((corner) => new THREE.Vector3(...corner).normalize()),
+  ),
+);
+/** Weitester Punkt einer Region von ihrer Mitte, mit etwas Reserve für hohe Bäume (Radiant) */
+const REGION_REACH = 0.66 + 0.3;
+
+/** Pflanzen sind nach Regionen aufgeteilt, damit die Rückseite nicht gezeichnet werden muss. */
+class Plants extends THREE.Group {
+  #radius;
+  #regions = REGIONS.map((center) => ({ center, group: new THREE.Group() }));
+
+  constructor(radius) {
+    super();
+    this.#radius = radius;
+    this.add(...this.#regions.map(({ group }) => group));
+  }
+
+  addSpecies(species, spots, random) {
+    const geometry = species.create();
+    const nearestRegion = (point) =>
+      REGIONS.reduce(
+        (best, center, i) => (center.dot(point) > REGIONS[best].dot(point) ? i : best),
+        0,
+      );
+    const regionOf = spots.map(({ point }) => nearestRegion(point));
+    this.#regions.forEach(({ group }, region) => {
+      const own = spots.filter((_, i) => regionOf[i] === region);
+      if (own.length) group.add(...createCrowd(geometry, species, own, this.#radius, random));
+    });
+  }
+
+  /** Blendet Regionen hinter dem Horizont aus. */
+  update(cameraPosition) {
+    const horizon = Math.acos(Math.min(1, this.#radius / cameraPosition.length()));
+    for (const { center, group } of this.#regions) {
+      group.visible = center.angleTo(cameraPosition) < horizon + REGION_REACH;
+    }
+  }
+}
+
+function createCrowd(geometry, { sway, isSmall, colors }, spots, radius, random) {
   const material = createToonMaterial({ vertexColors: true, sway });
   const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
   const transform = new THREE.Object3D();

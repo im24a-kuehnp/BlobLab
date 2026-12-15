@@ -16,6 +16,9 @@ const LOWEST_PIXEL_RATIO = 0.75;
 const CLOSEST = 0.3;
 /** Neigung der Kamera beim kleinsten Abstand (Radiant) */
 const CLOSE_TILT = 0.75;
+const FLIGHT_SECONDS = 2.5;
+/** Abstand nach dem Flug, als Anteil des Abstands, aus dem man den ganzen Planeten sieht */
+const LANDING_DISTANCE = 0.55;
 
 /**
  * Die 3D-Ansicht des Planeten. Liest die Simulation nur, ändert sie nie.
@@ -29,10 +32,13 @@ export class Globe {
   #controls;
   #sun = new THREE.DirectionalLight('#fff4dc', 2.4);
   #clouds;
+  #plants;
+  #isShadowFrame = false;
   #blobs;
   #berries;
   #pixelRatio;
   #slowFrames = 0;
+  #flight = null;
 
   constructor(canvas, terrain, { planetRadius, maxFood }) {
     const isPhone = window.matchMedia(PHONE).matches;
@@ -40,15 +46,17 @@ export class Globe {
     this.#radius = planetRadius;
     this.#renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.#renderer.shadowMap.enabled = true;
+    this.#renderer.shadowMap.autoUpdate = false;
     this.#pixelRatio = Math.min(devicePixelRatio, isPhone ? 1.5 : 2);
 
     this.#clouds = new Clouds(planetRadius);
+    this.#plants = createPlants(terrain, planetRadius, isPhone ? 0.45 : 1);
     this.#blobs = new Blobs(terrain, planetRadius);
     this.#berries = new Berries(terrain, planetRadius, maxFood);
     this.#scene.add(
       createStars(),
       createPlanet(terrain, planetRadius, isPhone ? 6 : 7),
-      createPlants(terrain, planetRadius, isPhone ? 0.45 : 1),
+      this.#plants,
       this.#clouds,
       this.#blobs,
       this.#berries,
@@ -59,6 +67,18 @@ export class Globe {
     this.#fitToScreen();
     this.#camera.position.set(0.35, 0.45, 1).setLength(this.#startDistance());
     this.#controls = this.#createControls();
+  }
+
+  /** Ort auf dem Planeten, auf den die Kamera gerade schaut (Vektor der Länge 1) */
+  facingPoint() {
+    const { x, y, z } = this.#camera.position.clone().normalize();
+    return { x, y, z };
+  }
+
+  /** Fliegt zu einem Ort, damit man sieht, was dort landet. */
+  flyTo(point) {
+    this.#controls.autoRotate = false;
+    this.#flight = { target: new THREE.Vector3().copy(point), secondsLeft: FLIGHT_SECONDS };
   }
 
   /** Nach einem Neustart sollen die alten Blobs sofort weg sein. */
@@ -74,13 +94,33 @@ export class Globe {
   render(simulation, progress, seconds, isRunning) {
     time.value += Math.min(seconds, 0.1);
     this.#adaptQuality(seconds);
+    this.#fly(seconds);
     this.#controls.update(seconds);
     this.#tiltCamera();
     this.#moveSun();
     this.#clouds.update(this.#camera);
-    this.#blobs.update(simulation.blobs, progress, isRunning ? seconds : 0);
+    this.#plants.update(this.#camera.position);
+    this.#blobs.update(simulation.blobs, progress, isRunning ? seconds : 0, this.#camera.position);
     this.#berries.update(simulation.food, simulation.time, simulation.config.foodRadius * 0.9);
+    // Schatten nur bei jedem zweiten Bild neu berechnen. Das fällt nicht auf und spart viel.
+    this.#isShadowFrame = !this.#isShadowFrame;
+    if (this.#isShadowFrame) this.#renderer.shadowMap.needsUpdate = true;
     this.#renderer.render(this.#scene, this.#camera);
+  }
+
+  #fly(seconds) {
+    if (!this.#flight) return;
+    const { target } = this.#flight;
+    const { position } = this.#camera;
+    const part = 1 - Math.exp(-seconds * 3);
+    const distance = position.length();
+    const goal = Math.min(distance, this.#startDistance() * LANDING_DISTANCE);
+    position
+      .normalize()
+      .lerp(target, part)
+      .setLength(THREE.MathUtils.lerp(distance, goal, part));
+    this.#flight.secondsLeft -= seconds;
+    if (this.#flight.secondsLeft <= 0) this.#flight = null;
   }
 
   #createControls() {
@@ -91,7 +131,10 @@ export class Globe {
     controls.maxDistance = this.#radius * 8;
     controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     controls.autoRotateSpeed = 0.5;
-    controls.addEventListener('start', () => (controls.autoRotate = false));
+    controls.addEventListener('start', () => {
+      controls.autoRotate = false;
+      this.#flight = null;
+    });
     // Nah am Boden langsamer drehen, sonst springt die Ansicht
     controls.addEventListener('change', () => {
       const height = this.#camera.position.length() - this.#radius;

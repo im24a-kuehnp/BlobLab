@@ -1,6 +1,7 @@
 # BlobLab – Evolution zum Zuschauen
 
 BlobLab ist eine Webseite, auf der kleine Lebewesen («Blobs») auf einem kleinen 3D-Planeten leben.
+Im Labor mischt man Chemikalien, stellt daraus eigene Blobs her und lässt sie auf dem Planeten frei.
 Jeder Blob hat Gene wie **Geschwindigkeit**, **Grösse** und **Sichtweite**. Die Blobs suchen
 Futter, wer genug frisst, bekommt Nachwuchs. Der Nachwuchs erbt die Gene der Eltern mit kleinen
 zufälligen Änderungen (Mutationen). So sieht man live, welche Eigenschaften sich über viele
@@ -57,7 +58,7 @@ BlobLab/
     ├── src/
     │   ├── main.js       Verbindet Simulation und Darstellung
     │   ├── simulation/   Simulation und Logik: Blobs, Gene, Energie, Mutation
-    │   └── ui/           Darstellung und Bedienung: 3D-Planet, Diagramme, Einstellungen
+    │   └── ui/           Darstellung und Bedienung: Labor, 3D-Planet, Diagramme
     └── tests/            Automatische Tests
 ```
 
@@ -66,20 +67,47 @@ werden und die Oberfläche (`src/ui`) liest nur ihren Zustand aus.
 
 ## Bedienung
 
+1. **Chemikalien** anklicken: Bis zu vier Portionen passen ins Becherglas, auch mehrmals die gleiche.
+2. **Mischen** zeigt, welcher Blob entsteht, mit seinen Werten und Fähigkeiten.
+3. **Herstellen** legt die gewählte Anzahl in den Vorrat.
+4. Im **Vorrat** wählen, wie viele von jeder Sorte auf den Planeten kommen, und freilassen. Man kann
+   jederzeit ins Labor zurück und weitere Blobs dazugeben, die Simulation pausiert so lange.
+
+**Neustart** beginnt von vorne mit allen Blobs, die seit dem letzten Neustart freigelassen wurden.
+
 - **Ziehen** dreht den Planeten, **Mausrad** oder zwei Finger zoomen. Aus der Nähe neigt sich die
   Kamera zum Horizont.
-- Die Farbe eines Blobs zeigt seine Geschwindigkeit: blau = langsam, gelb = schnell.
+- Das Rezeptbuch merkt sich im Browser, welche Arten man schon entdeckt hat.
 
 Alle 3D-Modelle entstehen im Code (`frontend/src/ui/globe/`), es gibt keine Modell-Dateien.
 
+## Labor
+
+Es gibt acht Chemikalien. Jede Portion verändert die Gene, mehr Portionen wirken stärker. Bestimmte
+Paare reagieren miteinander und ergeben eine eigene Art. So entstehen 24 Arten, zum Beispiel:
+
+| Mischung                      | Art            | Besonderheit                              |
+| ----------------------------- | -------------- | ----------------------------------------- |
+| Zornium                       | Fiesling       | Jagt und frisst kleinere Blobs            |
+| Zornium + Riesolin            | Monster        | Räuber, der nicht gefressen werden kann   |
+| Metallit + Magmat             | Goldblob       | Holt mehr Energie aus jeder Beere         |
+| Glibberin + Frostin           | Wasserblob     | Kann schwimmen                            |
+| Glibberin + Riesolin          | Pflanzenblob   | Braucht viel weniger Energie              |
+| Vier verschiedene Chemikalien | Regenbogenblob | Nachwuchs verändert sich dreimal so stark |
+
+Alle Arten und Fähigkeiten stehen in `frontend/src/simulation/blobTypes.js`, die Chemikalien und
+Reaktionen in `mixing.js` im gleichen Ordner. Das Aussehen ist in
+`frontend/src/ui/globe/blobModels.js`.
+
 ## Regeln der Simulation
 
-- Blobs leben auf der grössten Landmasse des Planeten. Schwimmen können sie nicht, Futter hinter
-  Wasser ignorieren sie.
-
+- Blobs leben auf der grössten Landmasse des Planeten. Ausser Wasserblobs kann niemand
+  schwimmen, Futter hinter Wasser ignorieren sie.
 - Blobs laufen zum nächsten Futter in ihrer Sichtweite, sonst wandern sie zufällig umher.
-- Ab 100 Energie teilt sich ein Blob. Der Nachwuchs bekommt die Hälfte der Energie und die Gene des
-  Elternteils, jedes um höchstens ±15 % verändert. Bei 0 Energie stirbt ein Blob.
+- Ab 100 Energie teilt sich ein Blob. Der Nachwuchs bekommt die Hälfte der Energie, die Art und
+  die Gene des Elternteils, jedes Gen um höchstens ±15 % verändert. Bei 0 Energie stirbt ein Blob.
+- Räuber fressen andere Arten, die höchstens 10 % grösser sind als sie selbst. Danach sind sie eine
+  Weile satt. Beute läuft weg, wenn sie einen hungrigen Räuber sieht.
 - Jede Eigenschaft hat Vor- und Nachteile:
 
 | Gen             | Vorteil                          | Nachteil                          |
@@ -90,7 +118,7 @@ Alle 3D-Modelle entstehen im Code (`frontend/src/ui/globe/`), es gibt keine Mode
 
 Alle Standardwerte stehen in `frontend/src/simulation/config.js`. Sie sind so gewählt, dass die
 Population stabil bleibt und die Umgebung die Gene formt: In unseren Testläufen wurden Blobs bei
-wenig Futter klein, schnell und weitsichtig, bei viel Futter gross, langsam und kurzsichtig. Nach
+wenig Futter kleiner und weitsichtiger als bei viel Futter. Nach
 Änderungen an den Werten `npm test` ausführen, die Tests prüfen das Gleichgewicht.
 
 ## Projektplanung

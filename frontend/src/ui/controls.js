@@ -13,11 +13,10 @@ export class Controls {
   #generation = document.querySelector('#generation');
   #time = document.querySelector('#time');
 
-  constructor({ onToggle, onRestart }) {
+  constructor({ onToggle, onRestart, onOpenLab }) {
     this.#toggle.addEventListener('click', onToggle);
-    const restart = document.querySelector('#restart');
-    restart.addEventListener('click', onRestart);
-    restart.disabled = false;
+    document.querySelector('#restart').addEventListener('click', onRestart);
+    document.querySelector('#open-lab').addEventListener('click', onOpenLab);
   }
 
   /** @param {'ready' | 'running' | 'paused' | 'extinct'} state */

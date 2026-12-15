@@ -12,12 +12,15 @@
 }
 
 body {
-  height: 100dvh;
+  min-height: 100dvh;
   margin: 0;
-  overflow: hidden;
   font-family: 'Fredoka Variable', system-ui, sans-serif;
   color: var(--ink);
-  background: radial-gradient(circle at 50% 45%, #5a4fa3, #2b2a63 55%, #17173a);
+  background: radial-gradient(circle at 50% 45%, #5a4fa3, #2b2a63 55%, #17173a) fixed;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 #world {
@@ -49,8 +52,7 @@ body {
   display: none;
 }
 
-header,
-main > * {
+#planet > * {
   position: fixed;
 }
 
@@ -115,6 +117,10 @@ button.primary {
   background: var(--primary);
 }
 
+button.accent {
+  background: #7fe3a0;
+}
+
 button:hover:not(:disabled) {
   filter: brightness(1.06);
 }
@@ -174,19 +180,43 @@ h2 {
   font-weight: 600;
 }
 
-.legend {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  margin-top: 0.4rem;
-  font-size: 0.9rem;
+.species {
+  right: 1.5rem;
+  bottom: 7.5rem;
+  width: 15rem;
+  padding: 0.7rem 1rem;
 }
 
-#speed-colors {
-  flex: 1;
-  height: 14px;
+.species ul {
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.species li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.12rem 0;
+}
+
+.species output {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.swatch {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
   border: 2px solid var(--ink);
-  border-radius: 7px;
+  border-radius: 50%;
 }
 
 @media (max-width: 800px) {
@@ -210,10 +240,14 @@ h2 {
     gap: 0.5rem;
   }
 
-  button {
-    min-width: 5.4rem;
+  .buttons button {
+    min-width: 4rem;
     padding: 0 0.6rem;
-    font-size: 1rem;
+    font-size: 0.95rem;
+  }
+
+  #planet h1 {
+    font-size: 1.6rem;
   }
 
   .numbers {
@@ -240,5 +274,390 @@ h2 {
     left: 1rem;
     width: auto;
     padding: 0.5rem 0.75rem;
+  }
+}
+
+/* --- Labor --- */
+
+#lab {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1.1fr) minmax(14rem, 0.9fr) minmax(17rem, 1.1fr) minmax(
+      18rem,
+      1.2fr
+    );
+  grid-template-areas:
+    'top top top top'
+    'shelf mixer result storage'
+    'book book book book';
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  gap: 1.1rem;
+  max-width: 1500px;
+  min-height: 100dvh;
+  padding: 1.25rem 1.5rem 1.75rem;
+  margin: 0 auto;
+}
+
+#lab .card {
+  padding: 0.9rem 1.1rem 1.1rem;
+}
+
+#lab h2 {
+  font-size: 1.25rem;
+}
+
+#lab h2 small {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.lab-top {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: top;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  color: #fff;
+}
+
+.lab-top p {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+#back-to-planet {
+  margin-left: auto;
+}
+
+.shelf {
+  grid-area: shelf;
+}
+
+#chemicals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 0.7rem;
+}
+
+#chemicals button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0.4rem 0.3rem 0.5rem;
+  background: #fff;
+}
+
+#chemicals svg {
+  width: 64px;
+  height: 68px;
+}
+
+#chemicals span {
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.mixer {
+  display: flex;
+  flex-direction: column;
+  grid-area: mixer;
+  gap: 0.8rem;
+}
+
+.mixer h2,
+.mixer p {
+  margin: 0;
+}
+
+#drop-count {
+  text-align: center;
+}
+
+#beaker svg {
+  display: block;
+  width: 100%;
+  max-height: 20rem;
+}
+
+.bubble {
+  fill: #fff;
+  fill-opacity: 0.6;
+  animation: rise 2s linear infinite;
+}
+
+#beaker.mixing {
+  animation: shake 0.12s linear infinite alternate;
+}
+
+#beaker.mixing .bubble {
+  animation-duration: 0.45s;
+}
+
+@keyframes rise {
+  to {
+    opacity: 0.2;
+    transform: translateY(var(--rise));
+  }
+}
+
+@keyframes shake {
+  from {
+    transform: rotate(-3deg);
+  }
+
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.row {
+  display: flex;
+  gap: 0.7rem;
+}
+
+.row button {
+  flex: 1;
+  min-width: 0;
+}
+
+#result {
+  grid-area: result;
+}
+
+#result[data-state='empty'] .result-content,
+#result[data-state='ready'] .placeholder {
+  display: none;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 16rem;
+  margin: 0;
+  text-align: center;
+  border: 3px dashed #c9bda2;
+  border-radius: 14px;
+}
+
+#blob-preview {
+  display: block;
+  width: 100%;
+  height: 15rem;
+  background: radial-gradient(circle at 50% 80%, #c9f0ff, #8fcdf2);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+}
+
+#result h3 {
+  margin: 0.7rem 0 0;
+  font-size: 1.5rem;
+}
+
+#result mark {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.9rem;
+  vertical-align: middle;
+  background: var(--secondary);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+#result-text {
+  margin: 0.1rem 0 0.6rem;
+}
+
+#result-genes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.7rem;
+  align-items: center;
+  margin: 0 0 0.6rem;
+}
+
+#result-genes dd {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 1rem;
+}
+
+.bar {
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+#result-abilities li {
+  padding: 0.25rem 0.6rem;
+  margin-bottom: 0.35rem;
+  background: #e5dcff;
+  border-radius: 10px;
+}
+
+#result label {
+  display: block;
+  margin: 0.6rem 0 0.4rem;
+}
+
+#batch-size {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+#brew,
+#launch,
+#mix {
+  width: 100%;
+}
+
+.storage {
+  grid-area: storage;
+}
+
+#stock {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+#stock li:not(.empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+}
+
+.stock-name {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.stepper {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.stepper button {
+  min-width: 2.6rem;
+  min-height: 2.6rem;
+  padding: 0 0.5rem;
+  font-size: 1rem;
+  border-width: 2px;
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.stepper output {
+  min-width: 3.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+  font-size: 0.9rem;
+}
+
+.dots i {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.7rem;
+  font-style: normal;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+
+.book {
+  grid-area: book;
+}
+
+#recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.45rem 1rem;
+}
+
+#recipes li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+#recipes .unknown .swatch {
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-style: normal;
+}
+
+@media (max-width: 1200px) {
+  #lab {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'top top'
+      'shelf mixer'
+      'result storage'
+      'book book';
+    grid-template-rows: none;
+  }
+}
+
+@media (max-width: 700px) {
+  #lab {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'top' 'shelf' 'mixer' 'result' 'storage' 'book';
+    padding: 1rem;
+  }
+
+  #chemicals {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.7rem 0.4rem;
+  }
+
+  #chemicals button {
+    font-size: 0.82rem;
+  }
+
+  #chemicals svg {
+    width: 44px;
+    height: 48px;
+  }
+
+  #chemicals span {
+    font-size: 0.72rem;
+  }
+
+  #beaker svg {
+    max-height: 13rem;
+  }
+
+  .species {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  #beaker.mixing {
+    animation: none;
   }
 }

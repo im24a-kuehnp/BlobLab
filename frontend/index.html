@@ -9,18 +9,17 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="world" role="img" aria-label="Planet, auf dem die Blobs leben"></canvas>
-    <p id="message" role="alert">Der Planet entsteht …</p>
-
-    <header>
-      <h1>BlobLab</h1>
-      <p>Evolution zum Zuschauen</p>
-    </header>
-
-    <main>
+    <div id="planet" hidden>
+      <canvas id="world" role="img" aria-label="Planet, auf dem die Blobs leben"></canvas>
+      <p id="message" role="alert"></p>
+      <header>
+        <h1>BlobLab</h1>
+        <p>Evolution zum Zuschauen</p>
+      </header>
       <div class="buttons">
-        <button id="toggle" type="button" class="primary" disabled>Start</button>
-        <button id="restart" type="button" disabled>Neustart</button>
+        <button id="open-lab" type="button" class="accent">Labor</button>
+        <button id="toggle" type="button" class="primary">Start</button>
+        <button id="restart" type="button">Neustart</button>
       </div>
       <dl class="card numbers">
         <div>
@@ -40,14 +39,65 @@
           <dd id="status" role="status">–</dd>
         </div>
       </dl>
+      <section class="card species" aria-label="Arten auf dem Planeten">
+        <h2>Arten</h2>
+        <ul id="species"></ul>
+      </section>
       <section class="card chart">
         <h2>Anzahl Blobs über die Zeit</h2>
         <div id="population-chart"></div>
-        <div class="legend">
-          <span>langsam</span>
-          <span id="speed-colors"></span>
-          <span>schnell</span>
+      </section>
+    </div>
+
+    <main id="lab">
+      <div class="lab-top">
+        <h1>BlobLab</h1>
+        <p>Misch Chemikalien, stell Blobs her und lass sie auf dem Planeten frei.</p>
+        <button id="back-to-planet" type="button" hidden>Zurück zum Planeten</button>
+      </div>
+
+      <section class="card shelf">
+        <h2>1. Chemikalien</h2>
+        <div id="chemicals"></div>
+      </section>
+
+      <section class="card mixer">
+        <h2>2. Mischen</h2>
+        <div id="beaker"></div>
+        <p id="drop-count" role="status"></p>
+        <div class="row">
+          <button id="undo-drop" type="button">Zurück</button>
+          <button id="empty-beaker" type="button">Leeren</button>
         </div>
+        <button id="mix" type="button" class="primary">Mischen!</button>
+      </section>
+
+      <section id="result" class="card" data-state="empty" aria-live="polite">
+        <h2>3. Ergebnis</h2>
+        <p class="placeholder">Hier erscheint dein Blob, sobald du mischst.</p>
+        <div class="result-content">
+          <canvas id="blob-preview" role="img" aria-label="Vorschau des Blobs"></canvas>
+          <h3><span id="result-name"></span> <mark id="result-new" hidden>Neu entdeckt!</mark></h3>
+          <p id="result-text"></p>
+          <dl id="result-genes"></dl>
+          <ul id="result-abilities"></ul>
+          <label>
+            Anzahl
+            <input id="batch-size" type="range" min="1" />
+          </label>
+          <button id="brew" type="button" class="accent" disabled></button>
+        </div>
+      </section>
+
+      <section class="card storage">
+        <h2>4. Vorrat</h2>
+        <ul id="stock"></ul>
+        <button id="launch" type="button" class="primary"></button>
+      </section>
+
+      <section class="card book">
+        <h2>Rezeptbuch <small id="recipe-count"></small></h2>
+        <ul id="recipes"></ul>
       </section>
     </main>
     <script type="module" src="/src/main.js"></script>

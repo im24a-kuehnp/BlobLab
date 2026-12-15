@@ -35,7 +35,8 @@ export function createPlanet(terrain, radius, level) {
     landMesh,
     seaMesh,
     new THREE.Mesh(land, createOutlineMaterial(2)),
-    new THREE.Mesh(sea, createOutlineMaterial(2)),
+    // Das Meer ist rund, für seinen Rand reicht eine grobe Kugel
+    new THREE.Mesh(new THREE.SphereGeometry(radius, 128, 64), createOutlineMaterial(2)),
     createHalo(radius * 1.07, 0.22),
     createHalo(radius * 1.15, 0.12),
   );
