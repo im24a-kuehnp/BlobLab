@@ -15,10 +15,31 @@ Generationen durchsetzen.
 
 ## Technik
 
-- JavaScript / TypeScript, läuft direkt im Browser
+- JavaScript (ES-Module), läuft direkt im Browser
+- [Vite](https://vite.dev) als Entwicklungsserver und für den Build
 - HTML-Canvas für die Darstellung der Welt
 - Statische Webseite, veröffentlicht über GitHub Pages
 - Kein Server, keine Datenbank
+
+## Lokal starten
+
+Voraussetzung: [Node.js](https://nodejs.org) ab Version 22.12.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Danach die angezeigte Adresse öffnen (normalerweise <http://localhost:5173>).
+
+| Befehl                 | Zweck                                        |
+| ---------------------- | -------------------------------------------- |
+| `npm run dev`          | Entwicklungsserver starten                   |
+| `npm run build`        | Fertige Webseite im Ordner `dist/` erstellen |
+| `npm run preview`      | Fertige Webseite lokal ansehen               |
+| `npm run lint-check`   | Code mit ESLint prüfen (`lint` korrigiert)   |
+| `npm run format-check` | Format mit Prettier prüfen (`format` ändert) |
 
 ## Aufbau des Repositorys
 
@@ -26,8 +47,10 @@ Generationen durchsetzen.
 BlobLab/
 ├── docs/                 Projektdokumentation (z. B. Projektantrag)
 └── frontend/             Die Webseite
+    ├── index.html        Einstiegsseite
     ├── public/           Statische Dateien (Bilder, Icons)
     ├── src/
+    │   ├── main.js       Verbindet Simulation und Darstellung
     │   ├── simulation/   Simulation und Logik: Blobs, Gene, Energie, Mutation
     │   └── ui/           Darstellung und Bedienung: Canvas, Diagramme, Einstellungen
     └── tests/            Automatische Tests

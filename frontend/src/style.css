@@ -1,0 +1,36 @@
+:root {
+  --color-accent: #2e7d5b;
+  --color-background: #f6f8f7;
+  --color-text: #1c1c1c;
+  --color-world-border: #c9d6d0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+h1 {
+  margin: 0;
+  color: var(--color-accent);
+}
+
+header p {
+  margin: 0.25rem 0 1rem;
+}
+
+#world {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-world-border);
+  border-radius: 8px;
+}
