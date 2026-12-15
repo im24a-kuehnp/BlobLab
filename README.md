@@ -1,6 +1,6 @@
 # BlobLab – Evolution zum Zuschauen
 
-BlobLab ist eine Webseite, auf der kleine Lebewesen («Blobs») in einer einfachen 2D-Welt leben.
+BlobLab ist eine Webseite, auf der kleine Lebewesen («Blobs») auf einem kleinen 3D-Planeten leben.
 Jeder Blob hat Gene wie **Geschwindigkeit**, **Grösse** und **Sichtweite**. Die Blobs suchen
 Futter, wer genug frisst, bekommt Nachwuchs. Der Nachwuchs erbt die Gene der Eltern mit kleinen
 zufälligen Änderungen (Mutationen). So sieht man live, welche Eigenschaften sich über viele
@@ -17,7 +17,9 @@ Generationen durchsetzen.
 
 - JavaScript (ES-Module), läuft direkt im Browser
 - [Vite](https://vite.dev) als Entwicklungsserver und für den Build
-- HTML-Canvas für die Darstellung der Welt, ohne Grafik-Bibliothek
+- [Three.js](https://threejs.org) für die 3D-Ansicht im Comic-Stil (WebGL)
+- [simplex-noise](https://github.com/jwagner/simplex-noise.js) für Land, Meer und Berge
+- Schrift [Fredoka](https://fontsource.org/fonts/fredoka) (freie Lizenz OFL)
 - [uPlot](https://github.com/leeoniya/uPlot) für Diagramme: klein, kostenlos (MIT) und schnell genug
   für Werte, die sich laufend ändern
 - Statische Webseite, veröffentlicht über GitHub Pages
@@ -55,14 +57,25 @@ BlobLab/
     ├── src/
     │   ├── main.js       Verbindet Simulation und Darstellung
     │   ├── simulation/   Simulation und Logik: Blobs, Gene, Energie, Mutation
-    │   └── ui/           Darstellung und Bedienung: Canvas, Diagramme, Einstellungen
+    │   └── ui/           Darstellung und Bedienung: 3D-Planet, Diagramme, Einstellungen
     └── tests/            Automatische Tests
 ```
 
 Die Simulation (`src/simulation`) kennt die Darstellung nicht. So kann sie unabhängig getestet
 werden und die Oberfläche (`src/ui`) liest nur ihren Zustand aus.
 
+## Bedienung
+
+- **Ziehen** dreht den Planeten, **Mausrad** oder zwei Finger zoomen. Aus der Nähe neigt sich die
+  Kamera zum Horizont.
+- Die Farbe eines Blobs zeigt seine Geschwindigkeit: blau = langsam, gelb = schnell.
+
+Alle 3D-Modelle entstehen im Code (`frontend/src/ui/globe/`), es gibt keine Modell-Dateien.
+
 ## Regeln der Simulation
+
+- Blobs leben auf der grössten Landmasse des Planeten. Schwimmen können sie nicht, Futter hinter
+  Wasser ignorieren sie.
 
 - Blobs laufen zum nächsten Futter in ihrer Sichtweite, sonst wandern sie zufällig umher.
 - Ab 100 Energie teilt sich ein Blob. Der Nachwuchs bekommt die Hälfte der Energie und die Gene des

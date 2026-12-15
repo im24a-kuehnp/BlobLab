@@ -1,35 +1,57 @@
+import { DEFAULT_CONFIG } from './simulation/config.js';
 import { createFixedStep } from './simulation/fixedStep.js';
 import { PopulationHistory } from './simulation/populationHistory.js';
 import { Simulation } from './simulation/simulation.js';
+import { Terrain } from './simulation/terrain.js';
 import { Controls } from './ui/controls.js';
+import { SPEED_COLORS } from './ui/globe/blobs.js';
+import { Globe } from './ui/globe/globe.js';
 import { PopulationChart } from './ui/populationChart.js';
-import { Renderer } from './ui/renderer.js';
-import { configForScreen } from './ui/worldSize.js';
+
+const message = document.querySelector('#message');
+
+let terrain;
+let globe;
+let chart;
+let controls;
 
 let simulation;
 let history;
 let advance;
 let state;
-let tickProgress = 0;
 let lastFrameTime;
 
-const renderer = new Renderer(document.querySelector('#world'), { onResize: draw });
-const chart = new PopulationChart(document.querySelector('#population-chart'));
-const controls = new Controls({ onToggle: toggle, onRestart: restart });
+// Den Planeten zu berechnen dauert kurz. Vorher soll der Browser die Seite anzeigen.
+setTimeout(start, 50);
 
-createWorld();
-setState('ready');
-requestAnimationFrame(frame);
+function start() {
+  terrain = new Terrain();
+  try {
+    globe = new Globe(document.querySelector('#world'), terrain, DEFAULT_CONFIG);
+  } catch (error) {
+    console.error(error);
+    message.textContent = 'Die 3D-Ansicht konnte nicht starten. Unterstützt dein Browser WebGL?';
+    return;
+  }
+  const colors = SPEED_COLORS.join(', ');
+  document.querySelector('#speed-colors').style.background = `linear-gradient(90deg, ${colors})`;
+  chart = new PopulationChart(document.querySelector('#population-chart'));
+  controls = new Controls({ onToggle: toggle, onRestart: restart });
+
+  createWorld();
+  setState('ready');
+  message.textContent = '';
+  lastFrameTime = performance.now();
+  requestAnimationFrame(frame);
+}
 
 function createWorld() {
-  simulation = new Simulation(configForScreen());
+  simulation = new Simulation({ terrain });
   history = new PopulationHistory();
   history.record(simulation.time, simulation.blobs.length);
   advance = createFixedStep(step);
-  tickProgress = 0;
-  renderer.setWorldSize(simulation.config);
+  globe.reset();
   chart.update(history);
-  draw();
 }
 
 function step() {
@@ -40,25 +62,21 @@ function step() {
 }
 
 function frame(now) {
-  if (state === 'running') {
-    tickProgress = advance((now - lastFrameTime) / 1000);
-    draw();
-  }
+  const seconds = Math.max(0, (now - lastFrameTime) / 1000);
+  const isRunning = state === 'running';
   lastFrameTime = now;
-  requestAnimationFrame(frame);
-}
-
-function draw() {
-  if (!simulation) return;
-  renderer.render(simulation, tickProgress);
+  // Bei Pause bleibt der angebrochene Tick stehen
+  const progress = advance(isRunning ? seconds : 0);
+  globe.render(simulation, progress, seconds, isRunning);
   controls.showNumbers(simulation);
+  requestAnimationFrame(frame);
 }
 
 function toggle() {
   setState(state === 'running' ? 'paused' : 'running');
 }
 
-/** Neue Welt. Lief die Simulation, läuft sie direkt weiter. */
+/** Neue Blobs auf dem gleichen Planeten. Lief die Simulation, läuft sie direkt weiter. */
 function restart() {
   createWorld();
   if (state !== 'running') setState('ready');

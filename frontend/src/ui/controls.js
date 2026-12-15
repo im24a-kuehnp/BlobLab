@@ -15,7 +15,9 @@ export class Controls {
 
   constructor({ onToggle, onRestart }) {
     this.#toggle.addEventListener('click', onToggle);
-    document.querySelector('#restart').addEventListener('click', onRestart);
+    const restart = document.querySelector('#restart');
+    restart.addEventListener('click', onRestart);
+    restart.disabled = false;
   }
 
   /** @param {'ready' | 'running' | 'paused' | 'extinct'} state */
