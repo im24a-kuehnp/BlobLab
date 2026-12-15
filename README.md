@@ -17,7 +17,9 @@ Generationen durchsetzen.
 
 - JavaScript (ES-Module), läuft direkt im Browser
 - [Vite](https://vite.dev) als Entwicklungsserver und für den Build
-- HTML-Canvas für die Darstellung der Welt
+- HTML-Canvas für die Darstellung der Welt, ohne Grafik-Bibliothek
+- [uPlot](https://github.com/leeoniya/uPlot) für Diagramme: klein, kostenlos (MIT) und schnell genug
+  für Werte, die sich laufend ändern
 - Statische Webseite, veröffentlicht über GitHub Pages
 - Kein Server, keine Datenbank
 
@@ -38,6 +40,7 @@ Danach die angezeigte Adresse öffnen (normalerweise <http://localhost:5173>).
 | `npm run dev`          | Entwicklungsserver starten                   |
 | `npm run build`        | Fertige Webseite im Ordner `dist/` erstellen |
 | `npm run preview`      | Fertige Webseite lokal ansehen               |
+| `npm test`             | Automatische Tests ausführen                 |
 | `npm run lint-check`   | Code mit ESLint prüfen (`lint` korrigiert)   |
 | `npm run format-check` | Format mit Prettier prüfen (`format` ändert) |
 
@@ -58,6 +61,24 @@ BlobLab/
 
 Die Simulation (`src/simulation`) kennt die Darstellung nicht. So kann sie unabhängig getestet
 werden und die Oberfläche (`src/ui`) liest nur ihren Zustand aus.
+
+## Regeln der Simulation
+
+- Blobs laufen zum nächsten Futter in ihrer Sichtweite, sonst wandern sie zufällig umher.
+- Ab 100 Energie teilt sich ein Blob. Der Nachwuchs bekommt die Hälfte der Energie und die Gene des
+  Elternteils, jedes um höchstens ±15 % verändert. Bei 0 Energie stirbt ein Blob.
+- Jede Eigenschaft hat Vor- und Nachteile:
+
+| Gen             | Vorteil                          | Nachteil                          |
+| --------------- | -------------------------------- | --------------------------------- |
+| Geschwindigkeit | Ist zuerst beim Futter           | Bewegung kostet viel mehr Energie |
+| Grösse          | Erreicht mehr, hält Wärme besser | Bewegung kostet mehr Energie      |
+| Sichtweite      | Findet Futter von weiter weg     | Kostet dauernd Energie            |
+
+Alle Standardwerte stehen in `frontend/src/simulation/config.js`. Sie sind so gewählt, dass die
+Population stabil bleibt und die Umgebung die Gene formt: In unseren Testläufen wurden Blobs bei
+wenig Futter klein, schnell und weitsichtig, bei viel Futter gross, langsam und kurzsichtig. Nach
+Änderungen an den Werten `npm test` ausführen, die Tests prüfen das Gleichgewicht.
 
 ## Projektplanung
 
