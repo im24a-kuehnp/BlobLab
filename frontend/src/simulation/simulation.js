@@ -20,8 +20,40 @@ const LOOK_EVERY_TICKS = 5;
 /** Abstand der Punkte, an denen ein Weg auf Wasser geprüft wird (Welt-Einheiten) */
 const PATH_CHECK_DISTANCE = 4;
 const DETOUR_SECONDS = 0.7;
+/** Unterschiede zwischen Blobs aus der gleichen Mischung */
+const SPAWN_VARIATION = 0.1;
+/** Umkreis, in dem eine Gruppe landet (Radiant) */
+const LANDING_AREA = 0.7;
+/** Proviant: So viele Beeren landen pro Blob mit, damit eine Gruppe nicht gleich verhungert */
+const BERRIES_PER_BLOB = 2;
 /** Ab so viel Abstand (Anteil beider Radien) schieben sich Blobs auseinander */
 const PERSONAL_SPACE = 0.85;
+
+/** Räuber fressen nur Blobs, die höchstens so viel grösser sind wie sie selbst */
+const PREY_SIZE_LIMIT = 1.1;
+/** Nachwuchs wird nicht sofort wieder gefressen (Sekunden) */
+const PREY_MIN_AGE = 1.5;
+const FULL_SECONDS = 6;
+/** Räuber aus dem Labor landen satt, damit sich die Beute zuerst verteilen kann (Sekunden) */
+const FULL_AFTER_LANDING = 8;
+/** Von der Energie der Beute kommt nur ein Teil an, dazu eine feste Menge */
+const PREY_ENERGY_SHARE = 0.6;
+const PREY_ENERGY_BASE = 15;
+/** Beeren sättigen Räuber schlechter */
+const PREDATOR_BERRY_SHARE = 0.5;
+const POISON_DAMAGE = 60;
+const FLEE_DISTANCE = 45;
+const FLEE_SECONDS = 0.6;
+
+const DASH_FACTOR = 1.7;
+const FROST_FACTOR = 0.35;
+const FROST_SECONDS = 2;
+/** Energieverlust pro Sekunde bei Berührung */
+const BURN_DAMAGE = 12;
+/** So viel weiter reicht ein Magnet (Welt-Einheiten) */
+const MAGNET_REACH = 18;
+const GOURMET_FACTOR = 1.5;
+const MUTANT_FACTOR = 3;
 
 /**
  * Die ganze Simulation auf einem Planeten, ohne Darstellung. step() rechnet genau einen Tick.
@@ -38,6 +70,7 @@ export class Simulation {
   #nextId = 1;
   #foodDue = 0;
   #tick = 0;
+  #predators = [];
 
   constructor({ terrain, config = {}, random = Math.random }) {
     this.terrain = terrain;
@@ -51,10 +84,11 @@ export class Simulation {
   }
 
   /** Setzt einen Blob in die Welt. Fehlende Angaben sind zufällig oder Standardwerte. */
-  addBlob({ genes, position, energy = this.config.startEnergy, generation = 1 }) {
+  addBlob({ genes, type = 'normal', position, energy = this.config.startEnergy, generation = 1 }) {
     const place = position ?? this.#randomHabitat();
     const blob = createBlob({
       id: this.#nextId++,
+      type,
       position: place,
       heading: randomDirection(place, this.#random),
       energy,
@@ -65,8 +99,25 @@ export class Simulation {
     return blob;
   }
 
+  /**
+   * Lässt eine Gruppe aus dem Labor landen, möglichst in der Nähe von near.
+   * Alle haben fast die gleichen Gene, damit die Auslese etwas zum Auswählen hat.
+   */
+  spawn({ type, genes, count, near }) {
+    for (let i = 0; i < count; i++) {
+      const blob = this.addBlob({
+        type,
+        genes: mutateGenes(genes, SPAWN_VARIATION, this.#random),
+        position: this.#habitatNear(near),
+      });
+      blob.fullSeconds = FULL_AFTER_LANDING;
+    }
+    const berries = Math.min(count * BERRIES_PER_BLOB, this.config.maxFood - this.food.length);
+    for (let i = 0; i < berries; i++) this.addFood(this.#habitatNear(near));
+  }
+
   addFood(position) {
-    const food = { position, bornAt: this.time, isEaten: false };
+    const food = { position, bornAt: this.time, isGone: false };
     this.food.push(food);
     return food;
   }
@@ -75,14 +126,17 @@ export class Simulation {
     this.#tick++;
     this.time += TICK_SECONDS;
     this.#growFood();
+    this.#predators = this.blobs.filter((blob) => blob.abilities.predator);
 
     // Neugeborene kommen erst im nächsten Tick an die Reihe
     const count = this.blobs.length;
     for (let i = 0; i < count; i++) {
       const blob = this.blobs[i];
       blob.age += TICK_SECONDS;
-      blob.energy -= energyCostPerSecond(blob.genes, this.config) * TICK_SECONDS;
+      blob.energy -= energyCostPerSecond(blob.genes, this.config, blob.type) * TICK_SECONDS;
       if (blob.energy <= 0) continue;
+      blob.slowedSeconds -= TICK_SECONDS;
+      blob.fullSeconds -= TICK_SECONDS;
 
       blob.previousPosition = blob.position;
       this.#look(blob);
@@ -91,11 +145,16 @@ export class Simulation {
       if (blob.energy >= this.config.reproductionEnergy) this.#reproduce(blob);
     }
 
-    this.food = this.food.filter((food) => !food.isEaten);
-    const before = this.blobs.length;
-    this.blobs = this.blobs.filter((blob) => blob.energy > 0);
-    this.deaths += before - this.blobs.length;
+    this.food = this.food.filter((food) => !food.isGone);
+    this.#removeDead();
     this.#keepApart();
+  }
+
+  #removeDead() {
+    const before = this.blobs.length;
+    for (const blob of this.blobs) blob.isGone = blob.energy <= 0;
+    this.blobs = this.blobs.filter((blob) => !blob.isGone);
+    this.deaths += before - this.blobs.length;
   }
 
   #growFood() {
@@ -113,27 +172,81 @@ export class Simulation {
     return point;
   }
 
-  /** Sucht das nächste Futter in Sichtweite, das ohne Schwimmen erreichbar ist. */
+  /** Sucht rund um einen Ort immer weiter aussen, bis Land kommt. */
+  findLandNear(center) {
+    for (let distance = 0; distance < Math.PI; distance += 0.02) {
+      const point = pointAhead(center, randomDirection(center, this.#random), distance);
+      if (this.terrain.isHabitat(point)) return point;
+    }
+    return this.#randomHabitat();
+  }
+
+  #habitatNear(center) {
+    if (!center) return this.#randomHabitat();
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const distance = Math.sqrt(this.#random()) * LANDING_AREA;
+      const point = pointAhead(center, randomDirection(center, this.#random), distance);
+      if (this.terrain.isHabitat(point)) return point;
+    }
+    // Dort ist nur Meer
+    return this.#randomHabitat();
+  }
+
+  #canStandOn(blob, point) {
+    return blob.abilities.swimmer || this.terrain.isHabitat(point);
+  }
+
+  /** Sucht das nächste erreichbare Futter in Sichtweite. Vor Räubern läuft er zuerst weg. */
   #look(blob) {
     if (blob.detourSeconds > 0) {
       blob.detourSeconds -= TICK_SECONDS;
       blob.target = null;
       return;
     }
-    if (blob.target?.isEaten) blob.target = null;
+    if (blob.target?.isGone) blob.target = null;
     else if ((this.#tick + blob.id) % LOOK_EVERY_TICKS !== 0) return;
+
+    const threat = this.#nearestThreat(blob);
+    if (threat) {
+      const awayFromThreat = turn(
+        directionTo(blob.position, threat.position),
+        blob.position,
+        Math.PI,
+      );
+      blob.heading = awayFromThreat;
+      blob.detourSeconds = FLEE_SECONDS;
+      blob.target = null;
+      return;
+    }
 
     // Grösserer Wert = näher, 1 = am gleichen Ort. Das spart den teuren acos.
     let closest = Math.cos(blob.genes.vision / this.config.planetRadius);
     let nearest = null;
-    for (const food of this.food) {
-      const closeness = dot(blob.position, food.position);
-      if (closeness < closest || food.isEaten) continue;
-      if (!this.#isPathClear(blob.position, food.position)) continue;
+    const consider = (candidate) => {
+      const closeness = dot(blob.position, candidate.position);
+      if (closeness < closest || candidate.isGone) return;
+      if (!blob.abilities.swimmer && !this.#isPathClear(blob.position, candidate.position)) return;
       closest = closeness;
-      nearest = food;
+      nearest = candidate;
+    };
+    if (blob.abilities.predator && blob.fullSeconds <= 0) {
+      for (const other of this.blobs) if (canEat(blob, other)) consider(other);
     }
+    // Beeren sind für Räuber nur die Notlösung
+    if (!nearest) this.food.forEach(consider);
     blob.target = nearest;
+  }
+
+  #nearestThreat(blob) {
+    let closest = Math.cos(Math.min(FLEE_DISTANCE, blob.genes.vision) / this.config.planetRadius);
+    let nearest = null;
+    for (const predator of this.#predators) {
+      const closeness = dot(blob.position, predator.position);
+      if (closeness < closest || predator.fullSeconds > 0 || !canEat(predator, blob)) continue;
+      closest = closeness;
+      nearest = predator;
+    }
+    return nearest;
   }
 
   #isPathClear(from, to) {
@@ -148,6 +261,9 @@ export class Simulation {
 
   #move(blob) {
     let angle = (blob.genes.speed * TICK_SECONDS) / this.config.planetRadius;
+    if (blob.slowedSeconds > 0) angle *= FROST_FACTOR;
+    if (blob.target && blob.abilities.dash) angle *= DASH_FACTOR;
+
     if (blob.target) {
       blob.heading = directionTo(blob.position, blob.target.position);
       // Nicht über das Futter hinausschiessen
@@ -158,7 +274,7 @@ export class Simulation {
     }
 
     const next = pointAhead(blob.position, blob.heading, angle);
-    if (this.terrain.isHabitat(next)) {
+    if (this.#canStandOn(blob, next)) {
       blob.position = next;
       blob.heading = alignDirection(blob.heading, next);
     } else {
@@ -184,25 +300,48 @@ export class Simulation {
 
   /** Frisst alles, was der Körper berührt. Grosse Blobs erreichen dadurch mehr. */
   #eat(blob) {
-    const reach = Math.cos((blob.genes.size + this.config.foodRadius) / this.config.planetRadius);
+    const { predator, magnet, gourmet } = blob.abilities;
+    const { foodRadius, foodEnergy, planetRadius } = this.config;
+    const reach = blob.genes.size + foodRadius + (magnet ? MAGNET_REACH : 0);
+    const closeness = Math.cos(reach / planetRadius);
+    const energy =
+      foodEnergy * (gourmet ? GOURMET_FACTOR : 1) * (predator ? PREDATOR_BERRY_SHARE : 1);
     for (const food of this.food) {
-      if (food.isEaten || dot(blob.position, food.position) < reach) continue;
-      food.isEaten = true;
-      blob.energy += this.config.foodEnergy;
+      if (food.isGone || dot(blob.position, food.position) < closeness) continue;
+      food.isGone = true;
+      blob.energy += energy;
     }
+    if (predator && blob.target?.genes) this.#bite(blob, blob.target);
   }
 
-  /** Der Blob teilt sich: Die Hälfte der Energie geht an den Nachwuchs mit mutierten Genen. */
+  #bite(predator, prey) {
+    const reach = (predator.genes.size + prey.genes.size) / this.config.planetRadius;
+    if (prey.isGone || dot(predator.position, prey.position) < Math.cos(reach)) return;
+    predator.energy += prey.energy * PREY_ENERGY_SHARE + PREY_ENERGY_BASE;
+    if (prey.abilities.toxic) predator.energy -= POISON_DAMAGE;
+    predator.fullSeconds = FULL_SECONDS;
+    predator.target = null;
+    prey.energy = 0;
+    prey.isGone = true;
+  }
+
+  /** Der Blob teilt sich und seine Energie gleichmässig auf. Nachwuchs hat mutierte Gene. */
   #reproduce(parent) {
-    parent.energy /= 2;
-    const child = this.addBlob({
-      genes: mutateGenes(parent.genes, this.config.mutationStrength, this.#random),
-      position: parent.position,
-      energy: parent.energy,
-      generation: parent.generation + 1,
-    });
-    this.births++;
-    this.highestGeneration = Math.max(this.highestGeneration, child.generation);
+    const { splitter, mutant } = parent.abilities;
+    const children = splitter ? 2 : 1;
+    const strength = this.config.mutationStrength * (mutant ? MUTANT_FACTOR : 1);
+    parent.energy /= children + 1;
+    for (let i = 0; i < children; i++) {
+      this.addBlob({
+        type: parent.type,
+        genes: mutateGenes(parent.genes, strength, this.#random),
+        position: parent.position,
+        energy: parent.energy,
+        generation: parent.generation + 1,
+      });
+      this.births++;
+    }
+    this.highestGeneration = Math.max(this.highestGeneration, parent.generation + 1);
   }
 
   /** Schiebt Blobs auseinander, die ineinander stehen. */
@@ -220,14 +359,37 @@ export class Simulation {
         const direction = overlap > space * 0.99 ? a.heading : directionTo(a.position, b.position);
         this.#push(b, direction, overlap * 0.15);
         this.#push(a, direction, -overlap * 0.15);
+        if (a.type === b.type) continue;
+        touch(a, b);
+        touch(b, a);
       }
     }
   }
 
   #push(blob, direction, angle) {
     const next = pointAhead(blob.position, direction, angle);
-    if (!this.terrain.isHabitat(next)) return;
+    if (!this.#canStandOn(blob, next)) return;
     blob.position = next;
     blob.heading = alignDirection(blob.heading, next);
+  }
+}
+
+/** Die eigene Art wird nie gefressen. */
+function canEat(predator, prey) {
+  return (
+    prey.type !== predator.type &&
+    !prey.abilities.armored &&
+    !prey.abilities.hidden &&
+    !prey.isGone &&
+    prey.age > PREY_MIN_AGE &&
+    prey.genes.size < predator.genes.size * PREY_SIZE_LIMIT
+  );
+}
+
+/** Was passiert, wenn ein Blob einen Blob einer anderen Art berührt */
+function touch(blob, other) {
+  if (blob.abilities.frost && !other.abilities.frost) other.slowedSeconds = FROST_SECONDS;
+  if (blob.abilities.burning && !other.abilities.burning && !other.abilities.armored) {
+    other.energy -= BURN_DAMAGE * TICK_SECONDS;
   }
 }

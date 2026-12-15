@@ -2,7 +2,8 @@
 export const DEFAULT_CONFIG = {
   planetRadius: 300,
 
-  initialBlobs: 40,
+  // Normalerweise kommen alle Blobs aus dem Labor
+  initialBlobs: 0,
   startEnergy: 50,
 
   initialFood: 120,

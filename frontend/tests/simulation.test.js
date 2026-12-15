@@ -122,7 +122,11 @@ test('Futter wächst nach, aber höchstens bis zur Obergrenze', () => {
 });
 
 test('Blobs und Futter sind nie im Wasser', () => {
-  const simulation = new Simulation({ terrain: PLANET, random: createRandom(5) });
+  const simulation = new Simulation({
+    terrain: PLANET,
+    config: { initialBlobs: 40 },
+    random: createRandom(5),
+  });
   for (let i = 0; i < 1800; i++) {
     simulation.step();
     for (const { position } of simulation.blobs) assert.ok(PLANET.isHabitat(position));

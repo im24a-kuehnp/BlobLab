@@ -3,11 +3,11 @@ import { randomBetween } from './random.js';
 /** Erlaubter Bereich (min/max), Startbereich (startMin/startMax) pro Gen */
 export const GENES = {
   // Welt-Einheiten pro Sekunde
-  speed: { min: 15, max: 200, startMin: 40, startMax: 80 },
+  speed: { min: 15, max: 200, startMin: 25, startMax: 40 },
   // Radius des Körpers
-  size: { min: 4, max: 20, startMin: 6, startMax: 10 },
+  size: { min: 4, max: 20, startMin: 4.5, startMax: 6 },
   // So weit sieht der Blob Futter
-  vision: { min: 15, max: 250, startMin: 50, startMax: 110 },
+  vision: { min: 15, max: 250, startMin: 45, startMax: 75 },
 };
 
 export const GENE_NAMES = Object.keys(GENES);

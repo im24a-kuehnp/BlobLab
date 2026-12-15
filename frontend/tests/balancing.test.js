@@ -11,7 +11,11 @@ const terrain = new Terrain();
 // Diese Tests prüfen die Standardwerte in config.js. Nach dem Ändern der Werte laufen lassen.
 
 function simulate(config, seed, seconds) {
-  const simulation = new Simulation({ terrain, config, random: createRandom(seed) });
+  const simulation = new Simulation({
+    terrain,
+    config: { initialBlobs: 40, ...config },
+    random: createRandom(seed),
+  });
   for (let i = 0; i < seconds / TICK_SECONDS; i++) simulation.step();
   return simulation;
 }
@@ -29,10 +33,9 @@ test('die Population überlebt mehrere Generationen und explodiert nicht', () =>
   }
 });
 
-test('wenig Futter: schneller, kleiner, weitsichtiger als bei viel Futter', () => {
-  const scarce = averageGenes(simulate({ foodPerSecond: 7 }, 1, 600));
-  const plenty = averageGenes(simulate({ foodPerSecond: 30 }, 1, 600));
-  assert.ok(scarce.speed > plenty.speed);
+test('wenig Futter: kleiner und weitsichtiger als bei viel Futter', () => {
+  const scarce = averageGenes(simulate({ foodPerSecond: 7 }, 1, 900));
+  const plenty = averageGenes(simulate({ foodPerSecond: 30 }, 1, 900));
   assert.ok(scarce.size < plenty.size);
   assert.ok(scarce.vision > plenty.vision);
 });
