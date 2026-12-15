@@ -25,6 +25,9 @@
     "vite": "^8.4.3"
   },
   "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "simplex-noise": "^4.0.3",
+    "three": "^0.187.0",
     "uplot": "^1.6.32"
   }
 }

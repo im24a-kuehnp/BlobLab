@@ -1,7 +1,6 @@
 /** Alle Stellschrauben der Simulation. Zeiten in Sekunden, Längen in Welt-Einheiten. */
 export const DEFAULT_CONFIG = {
-  width: 1000,
-  height: 600,
+  planetRadius: 300,
 
   initialBlobs: 40,
   startEnergy: 50,

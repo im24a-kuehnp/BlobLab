@@ -4,12 +4,25 @@ import { energyCostPerSecond } from '../src/simulation/blob.js';
 import { DEFAULT_CONFIG, TICK_SECONDS } from '../src/simulation/config.js';
 import { createRandom } from '../src/simulation/random.js';
 import { Simulation } from '../src/simulation/simulation.js';
+import { angleBetween, pointAhead, turn } from '../src/simulation/sphere.js';
+import { Terrain } from '../src/simulation/terrain.js';
 
 const GENES = { speed: 60, size: 8, vision: 80 };
 const EMPTY = { initialBlobs: 0, initialFood: 0, foodPerSecond: 0 };
 
-function emptySimulation(config) {
-  return new Simulation({ ...EMPTY, ...config }, createRandom(1));
+const PLANET = new Terrain();
+/** Planet ohne Wasser, damit nichts im Weg ist */
+const ALL_LAND = { isHabitat: () => true };
+const START = { x: 1, y: 0, z: 0 };
+const EAST = { x: 0, y: 0, z: 1 };
+
+function emptySimulation(config, terrain = ALL_LAND) {
+  return new Simulation({ terrain, config: { ...EMPTY, ...config }, random: createRandom(1) });
+}
+
+/** Ort in einer bestimmten Entfernung (Welt-Einheiten) östlich vom Start */
+function eastOfStart(distance) {
+  return pointAhead(START, EAST, distance / DEFAULT_CONFIG.planetRadius);
 }
 
 function run(simulation, seconds) {
@@ -38,21 +51,45 @@ test('ein Tick zieht genau die berechneten Kosten ab', () => {
 
 test('ein Blob läuft zu sichtbarem Futter und frisst es', () => {
   const simulation = emptySimulation();
-  const blob = simulation.addBlob({ genes: GENES, x: 100, y: 100, energy: 50 });
-  simulation.food.add({ x: 160, y: 100 });
+  const blob = simulation.addBlob({ genes: GENES, position: START, energy: 50 });
+  simulation.addFood(eastOfStart(60));
   run(simulation, 1.5);
-  assert.equal(simulation.food.count, 0);
-  assert.ok(blob.x > 100);
+  assert.equal(simulation.food.length, 0);
   assert.ok(blob.energy > 50);
+  assert.ok(angleBetween(blob.position, eastOfStart(60)) < angleBetween(START, eastOfStart(60)));
 });
 
 test('Futter ausserhalb der Sichtweite wird nicht angesteuert', () => {
   const simulation = emptySimulation();
-  const blob = simulation.addBlob({ genes: GENES, x: 100, y: 100 });
-  blob.heading = Math.PI / 2;
-  simulation.food.add({ x: 100 + GENES.vision + 10, y: 100 });
-  simulation.step();
-  assert.ok(Math.abs(blob.heading - Math.PI / 2) < 0.2);
+  const blob = simulation.addBlob({ genes: GENES, position: START });
+  blob.heading = turn(EAST, START, Math.PI);
+  simulation.addFood(eastOfStart(GENES.vision + 10));
+  run(simulation, 0.5);
+  assert.equal(blob.target, null);
+});
+
+test('Futter hinter Wasser wird ignoriert, Futter ohne Wasser dazwischen nicht', () => {
+  const river = { isHabitat: ({ z }) => z < 0.08 || z > 0.12 };
+  const behindRiver = emptySimulation({}, river);
+  const blocked = behindRiver.addBlob({ genes: GENES, position: START });
+  behindRiver.addFood(eastOfStart(60));
+  for (let i = 0; i < 5; i++) behindRiver.step();
+  assert.equal(blocked.target, null);
+
+  const open = emptySimulation();
+  const free = open.addBlob({ genes: GENES, position: START });
+  const food = open.addFood(eastOfStart(60));
+  for (let i = 0; i < 5; i++) open.step();
+  assert.equal(free.target, food);
+});
+
+test('Blobs, die ineinander stehen, schieben sich auseinander', () => {
+  const simulation = emptySimulation();
+  const a = simulation.addBlob({ genes: { ...GENES, speed: 0 }, position: START });
+  const b = simulation.addBlob({ genes: { ...GENES, speed: 0 }, position: START });
+  run(simulation, 2);
+  const distance = angleBetween(a.position, b.position) * DEFAULT_CONFIG.planetRadius;
+  assert.ok(distance > GENES.size);
 });
 
 test('mit genug Energie teilt sich ein Blob und vererbt mutierte Gene', () => {
@@ -79,18 +116,16 @@ test('ein Blob ohne Energie stirbt', () => {
 test('Futter wächst nach, aber höchstens bis zur Obergrenze', () => {
   const simulation = emptySimulation({ foodPerSecond: 10, maxFood: 25 });
   run(simulation, 1);
-  assert.ok(simulation.food.count >= 9 && simulation.food.count <= 10);
+  assert.ok(simulation.food.length >= 9 && simulation.food.length <= 10);
   run(simulation, 10);
-  assert.equal(simulation.food.count, 25);
+  assert.equal(simulation.food.length, 25);
 });
 
-test('Blobs bleiben in der Welt', () => {
-  const simulation = new Simulation({}, createRandom(5));
+test('Blobs und Futter sind nie im Wasser', () => {
+  const simulation = new Simulation({ terrain: PLANET, random: createRandom(5) });
   for (let i = 0; i < 1800; i++) {
     simulation.step();
-    for (const { x, y, genes } of simulation.blobs) {
-      assert.ok(x >= genes.size && x <= simulation.config.width - genes.size);
-      assert.ok(y >= genes.size && y <= simulation.config.height - genes.size);
-    }
+    for (const { position } of simulation.blobs) assert.ok(PLANET.isHabitat(position));
   }
+  for (const { position } of simulation.food) assert.ok(PLANET.isHabitat(position));
 });

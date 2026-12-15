@@ -1,19 +1,22 @@
 /** Bezugswerte: Ein Blob mit genau diesen Genen zahlt die Kosten aus der Konfiguration 1:1. */
 const REFERENCE = { speed: 60, size: 8, vision: 80 };
 
-export function createBlob({ id, x, y, heading, energy, genes, generation }) {
+/** position und heading sind Vektoren auf der Kugel, siehe sphere.js. */
+export function createBlob({ id, position, heading, energy, genes, generation }) {
   return {
     id,
-    x,
-    y,
-    // Position vor dem letzten Tick, damit die Darstellung weich dazwischen zeichnen kann
-    previousX: x,
-    previousY: y,
+    position,
+    // Ort vor dem letzten Tick, damit die Darstellung weich dazwischen zeichnen kann
+    previousPosition: position,
     heading,
     energy,
     age: 0,
     genes,
     generation,
+    // Futter, das der Blob gerade holen will
+    target: null,
+    // So lange achtet er nach einem Hindernis nicht auf Futter (Sekunden)
+    detourSeconds: 0,
   };
 }
 

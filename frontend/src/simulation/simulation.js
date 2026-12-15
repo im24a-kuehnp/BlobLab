@@ -1,17 +1,34 @@
 import { createBlob, energyCostPerSecond } from './blob.js';
 import { DEFAULT_CONFIG, TICK_SECONDS } from './config.js';
-import { FoodGrid } from './foodGrid.js';
 import { mutateGenes, randomGenes } from './genes.js';
 import { randomBetween } from './random.js';
+import {
+  alignDirection,
+  angleBetween,
+  directionTo,
+  dot,
+  pointAhead,
+  randomDirection,
+  randomPoint,
+  turn,
+} from './sphere.js';
 
 /** So stark dreht ein suchender Blob höchstens ab, in Radiant pro Sekunde */
 const WANDER_TURN = 4;
+/** Blobs schauen sich nur jeden x-ten Tick neu um, das spart Rechenzeit */
+const LOOK_EVERY_TICKS = 5;
+/** Abstand der Punkte, an denen ein Weg auf Wasser geprüft wird (Welt-Einheiten) */
+const PATH_CHECK_DISTANCE = 4;
+const DETOUR_SECONDS = 0.7;
+/** Ab so viel Abstand (Anteil beider Radien) schieben sich Blobs auseinander */
+const PERSONAL_SPACE = 0.85;
 
 /**
- * Die ganze Simulation, ohne Darstellung. step() rechnet genau einen Tick.
+ * Die ganze Simulation auf einem Planeten, ohne Darstellung. step() rechnet genau einen Tick.
  */
 export class Simulation {
   blobs = [];
+  food = [];
   time = 0;
   births = 0;
   deaths = 0;
@@ -20,26 +37,26 @@ export class Simulation {
   #random;
   #nextId = 1;
   #foodDue = 0;
+  #tick = 0;
 
-  constructor(config = {}, random = Math.random) {
+  constructor({ terrain, config = {}, random = Math.random }) {
+    this.terrain = terrain;
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.#random = random;
-    this.food = new FoodGrid(this.config.width, this.config.height);
 
-    for (let i = 0; i < this.config.initialFood; i++) this.#spawnFood();
+    for (let i = 0; i < this.config.initialFood; i++) this.addFood(this.#randomHabitat());
     for (let i = 0; i < this.config.initialBlobs; i++) {
       this.addBlob({ genes: randomGenes(random) });
     }
   }
 
   /** Setzt einen Blob in die Welt. Fehlende Angaben sind zufällig oder Standardwerte. */
-  addBlob({ genes, x, y, energy = this.config.startEnergy, generation = 1 }) {
-    const { width, height } = this.config;
+  addBlob({ genes, position, energy = this.config.startEnergy, generation = 1 }) {
+    const place = position ?? this.#randomHabitat();
     const blob = createBlob({
       id: this.#nextId++,
-      x: keepInside(x ?? this.#random() * width, genes.size, width),
-      y: keepInside(y ?? this.#random() * height, genes.size, height),
-      heading: this.#random() * Math.PI * 2,
+      position: place,
+      heading: randomDirection(place, this.#random),
       energy,
       genes,
       generation,
@@ -48,7 +65,14 @@ export class Simulation {
     return blob;
   }
 
+  addFood(position) {
+    const food = { position, bornAt: this.time, isEaten: false };
+    this.food.push(food);
+    return food;
+  }
+
   step() {
+    this.#tick++;
     this.time += TICK_SECONDS;
     this.#growFood();
 
@@ -60,66 +84,110 @@ export class Simulation {
       blob.energy -= energyCostPerSecond(blob.genes, this.config) * TICK_SECONDS;
       if (blob.energy <= 0) continue;
 
+      blob.previousPosition = blob.position;
+      this.#look(blob);
       this.#move(blob);
       this.#eat(blob);
       if (blob.energy >= this.config.reproductionEnergy) this.#reproduce(blob);
     }
 
+    this.food = this.food.filter((food) => !food.isEaten);
     const before = this.blobs.length;
     this.blobs = this.blobs.filter((blob) => blob.energy > 0);
     this.deaths += before - this.blobs.length;
+    this.#keepApart();
   }
 
   #growFood() {
     this.#foodDue += this.config.foodPerSecond * TICK_SECONDS;
     while (this.#foodDue >= 1) {
       this.#foodDue--;
-      if (this.food.count < this.config.maxFood) this.#spawnFood();
+      if (this.food.length < this.config.maxFood) this.addFood(this.#randomHabitat());
     }
   }
 
-  #spawnFood() {
-    const { width, height, foodRadius } = this.config;
-    this.food.add({
-      x: randomBetween(this.#random, foodRadius, width - foodRadius),
-      y: randomBetween(this.#random, foodRadius, height - foodRadius),
-    });
+  #randomHabitat() {
+    let point;
+    do point = randomPoint(this.#random);
+    while (!this.terrain.isHabitat(point));
+    return point;
+  }
+
+  /** Sucht das nächste Futter in Sichtweite, das ohne Schwimmen erreichbar ist. */
+  #look(blob) {
+    if (blob.detourSeconds > 0) {
+      blob.detourSeconds -= TICK_SECONDS;
+      blob.target = null;
+      return;
+    }
+    if (blob.target?.isEaten) blob.target = null;
+    else if ((this.#tick + blob.id) % LOOK_EVERY_TICKS !== 0) return;
+
+    // Grösserer Wert = näher, 1 = am gleichen Ort. Das spart den teuren acos.
+    let closest = Math.cos(blob.genes.vision / this.config.planetRadius);
+    let nearest = null;
+    for (const food of this.food) {
+      const closeness = dot(blob.position, food.position);
+      if (closeness < closest || food.isEaten) continue;
+      if (!this.#isPathClear(blob.position, food.position)) continue;
+      closest = closeness;
+      nearest = food;
+    }
+    blob.target = nearest;
+  }
+
+  #isPathClear(from, to) {
+    const angle = angleBetween(from, to);
+    const direction = directionTo(from, to);
+    const stepAngle = PATH_CHECK_DISTANCE / this.config.planetRadius;
+    for (let walked = stepAngle; walked < angle; walked += stepAngle) {
+      if (!this.terrain.isHabitat(pointAhead(from, direction, walked))) return false;
+    }
+    return true;
   }
 
   #move(blob) {
-    const { width, height } = this.config;
-    const { speed, size, vision } = blob.genes;
-    let distance = speed * TICK_SECONDS;
-
-    const target = this.food.findNearest(blob.x, blob.y, vision);
-    if (target) {
-      blob.heading = Math.atan2(target.y - blob.y, target.x - blob.x);
+    let angle = (blob.genes.speed * TICK_SECONDS) / this.config.planetRadius;
+    if (blob.target) {
+      blob.heading = directionTo(blob.position, blob.target.position);
       // Nicht über das Futter hinausschiessen
-      distance = Math.min(distance, Math.hypot(target.x - blob.x, target.y - blob.y));
+      angle = Math.min(angle, angleBetween(blob.position, blob.target.position));
     } else {
-      blob.heading += randomBetween(this.#random, -WANDER_TURN, WANDER_TURN) * TICK_SECONDS;
+      const change = randomBetween(this.#random, -WANDER_TURN, WANDER_TURN) * TICK_SECONDS;
+      blob.heading = turn(blob.heading, blob.position, change);
     }
 
-    blob.previousX = blob.x;
-    blob.previousY = blob.y;
-    const x = blob.x + Math.cos(blob.heading) * distance;
-    const y = blob.y + Math.sin(blob.heading) * distance;
-    blob.x = keepInside(x, size, width);
-    blob.y = keepInside(y, size, height);
-
-    // Am Rand abprallen, ausser der Blob will dort Futter holen
-    if (!target) {
-      if (blob.x !== x) blob.heading = Math.PI - blob.heading;
-      if (blob.y !== y) blob.heading = -blob.heading;
+    const next = pointAhead(blob.position, blob.heading, angle);
+    if (this.terrain.isHabitat(next)) {
+      blob.position = next;
+      blob.heading = alignDirection(blob.heading, next);
+    } else {
+      this.#turnAwayFromWater(blob, angle);
     }
+  }
+
+  /** Dreht so wenig wie nötig, bis wieder Land vor dem Blob liegt. */
+  #turnAwayFromWater(blob, angle) {
+    const side = this.#random() < 0.5 ? 1 : -1;
+    const lookAhead = angle + blob.genes.size / this.config.planetRadius;
+    for (let change = Math.PI / 6; change <= Math.PI; change += Math.PI / 6) {
+      for (const sign of [side, -side]) {
+        const heading = turn(blob.heading, blob.position, change * sign);
+        if (!this.terrain.isHabitat(pointAhead(blob.position, heading, lookAhead))) continue;
+        blob.heading = heading;
+        blob.detourSeconds = DETOUR_SECONDS;
+        return;
+      }
+    }
+    blob.heading = randomDirection(blob.position, this.#random);
   }
 
   /** Frisst alles, was der Körper berührt. Grosse Blobs erreichen dadurch mehr. */
   #eat(blob) {
-    const reach = blob.genes.size + this.config.foodRadius;
-    let food;
-    while ((food = this.food.findNearest(blob.x, blob.y, reach))) {
-      this.food.remove(food);
+    const reach = Math.cos((blob.genes.size + this.config.foodRadius) / this.config.planetRadius);
+    for (const food of this.food) {
+      if (food.isEaten || dot(blob.position, food.position) < reach) continue;
+      food.isEaten = true;
       blob.energy += this.config.foodEnergy;
     }
   }
@@ -129,17 +197,37 @@ export class Simulation {
     parent.energy /= 2;
     const child = this.addBlob({
       genes: mutateGenes(parent.genes, this.config.mutationStrength, this.#random),
-      x: parent.x,
-      y: parent.y,
+      position: parent.position,
       energy: parent.energy,
       generation: parent.generation + 1,
     });
     this.births++;
     this.highestGeneration = Math.max(this.highestGeneration, child.generation);
   }
-}
 
-/** Schiebt eine Koordinate so weit in die Welt, dass der ganze Körper Platz hat. */
-function keepInside(position, size, worldSize) {
-  return Math.min(worldSize - size, Math.max(size, position));
+  /** Schiebt Blobs auseinander, die ineinander stehen. */
+  #keepApart() {
+    const { planetRadius } = this.config;
+    for (let i = 0; i < this.blobs.length; i++) {
+      const a = this.blobs[i];
+      for (let j = i + 1; j < this.blobs.length; j++) {
+        const b = this.blobs[j];
+        const space = ((a.genes.size + b.genes.size) * PERSONAL_SPACE) / planetRadius;
+        // Für kleine Winkel gilt cos(w) ≈ 1 - w²/2
+        if (dot(a.position, b.position) < 1 - (space * space) / 2) continue;
+        const overlap = space - angleBetween(a.position, b.position);
+        // Nur ein Teil pro Tick, damit es wie sanftes Wegdrücken aussieht
+        const direction = overlap > space * 0.99 ? a.heading : directionTo(a.position, b.position);
+        this.#push(b, direction, overlap * 0.15);
+        this.#push(a, direction, -overlap * 0.15);
+      }
+    }
+  }
+
+  #push(blob, direction, angle) {
+    const next = pointAhead(blob.position, direction, angle);
+    if (!this.terrain.isHabitat(next)) return;
+    blob.position = next;
+    blob.heading = alignDirection(blob.heading, next);
+  }
 }
