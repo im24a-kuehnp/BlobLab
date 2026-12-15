@@ -38,6 +38,15 @@ npm run dev
 
 Danach die angezeigte Adresse öffnen (normalerweise <http://localhost:5173>).
 
+### Ohne Server spielen
+
+```bash
+npm run build
+```
+
+Danach `frontend/dist/index.html` per Doppelklick im Browser öffnen. Der ganze Ordner `dist/` muss
+zusammenbleiben. Nach Änderungen am Code den Build neu ausführen.
+
 | Befehl                 | Zweck                                        |
 | ---------------------- | -------------------------------------------- |
 | `npm run dev`          | Entwicklungsserver starten                   |
